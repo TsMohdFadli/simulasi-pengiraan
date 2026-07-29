@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul Simulasi: Tegasan, Keterikan & Modulus Keanjalan</title>
+    
+    <!-- Memuatkan Tailwind CSS untuk gaya antaramuka -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Memuatkan Three.js untuk visualisasi 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Memuatkan D3.js untuk graf keluk interaktif -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <!-- Memuatkan Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            position: relative;
+        }
+        #chart-container {
+            width: 100%;
+            height: 350px; /* Ditinggikan untuk paparan grafit yang lebih jelas */
+            position: relative;
+        }
+        .slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+        }
+        .slider-track {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            outline: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden border border-slate-200">
+        <!-- Header -->
+        <div class="bg-blue-700 p-6 text-white text-center shadow-md z-10 relative">
+            <h1 class="text-2xl md:text-3xl font-bold mb-2">Makmal Maya: Analisis Tegasan & Keterikan</h1>
+            <p class="text-blue-100">Pemerhatian Grafik Interaktif Terhadap Sifat Mekanikal Bahan</p>
+        </div>
+
+        <div class="flex flex-col lg:flex-row">
+            
+            <!-- Left Panel: Controls & Inputs -->
+            <div class="w-full lg:w-1/3 p-6 border-r border-slate-200 bg-slate-50">
+                <h2 class="text-lg font-bold text-slate-700 mb-4 border-b pb-2 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    Parameter Kawalan
+                </h2>
+                
+                <!-- Material Selection -->
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">Pilih Bahan Pepejal</label>
+                    <select id="material-select" class="w-full p-2 border border-slate-300 rounded-md focus:ring focus:ring-blue-200 focus:border-blue-500 bg-white shadow-sm">
+                        <option value="steel">Keluli (Steel) - E ≈ 200 GPa</option>
+                        <option value="aluminum">Aluminium - E ≈ 70 GPa</option>
+                        <option value="copper">Kuprum (Copper) - E ≈ 110 GPa</option>
+                        <option value="custom">Bahan Tersuai (Custom)</option>
+                    </select>
+                </div>
+
+                <!-- Modulus Input (Hidden by default) -->
+                <div id="custom-modulus-container" class="mb-6 hidden bg-yellow-50 p-3 rounded-md border border-yellow-200">
+                    <label class="block text-sm font-semibold mb-1">Modulus Keanjalan (GPa)</label>
+                    <input type="number" id="input-modulus" value="100" min="10" max="500" class="w-full p-2 border border-slate-300 rounded">
+                </div>
+
+                <!-- Sliders -->
+                <div class="space-y-6">
+                    <!-- Diameter Input -->
+                    <div class="bg-white p-4 rounded-md shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-semibold">Diameter Rod, <span class="italic font-serif">d</span></label>
+                            <span id="val-diameter" class="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">10 mm</span>
+                        </div>
+                        <input type="range" id="slider-diameter" min="5" max="30" step="1" value="10" class="w-full slider-track">
+                    </div>
+
+                    <!-- Length Input -->
+                    <div class="bg-white p-4 rounded-md shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-semibold">Panjang Asal, <span class="italic font-serif">L₀</span></label>
+                            <span id="val-length" class="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">2.0 m</span>
+                        </div>
+                        <input type="range" id="slider-length" min="1" max="5" step="0.1" value="2" class="w-full slider-track">
+                    </div>
+
+                    <!-- Force Input -->
+                    <div class="bg-blue-50 p-4 rounded-md shadow-sm border border-blue-200 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-2 h-full bg-blue-500"></div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-bold text-slate-800">Daya Tegangan, <span class="italic font-serif">F</span></label>
+                            <span id="val-force" class="text-sm font-bold text-red-600 bg-white px-2 py-1 rounded shadow-sm border border-red-100">0 kN</span>
+                        </div>
+                        <input type="range" id="slider-force" min="0" max="100" step="0.5" value="0" class="w-full slider-track accent-red-500">
+                        <p class="text-xs text-slate-500 mt-2 text-right">Tarik untuk memanjangkan rod</p>
+                    </div>
+                </div>
+
+                <button id="btn-reset" class="mt-6 w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-md transition shadow-sm border border-slate-300">
+                    Set Semula
+                </button>
+            </div>
+
+            <!-- Right Panel: Visualizations -->
+            <div class="w-full lg:w-2/3 p-6 flex flex-col bg-white">
+                
+                <div class="mb-6 relative bg-slate-900 rounded-xl p-2 shadow-inner border-2 border-slate-700">
+                    <div class="flex justify-between items-center mb-2 px-3 pt-2">
+                        <h3 class="text-sm font-bold text-blue-300 uppercase tracking-wider flex items-center gap-2">
+                            <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                            Bilik Draf Maya 3D
+                        </h3>
+                        <span class="text-xs text-yellow-400 font-mono bg-slate-800 px-2 py-1 rounded border border-slate-600">Pergerakan diperbesarkan 15000x</span>
+                    </div>
+                    
+                    <div id="canvas-container" class="border border-slate-700 shadow-md rounded-lg">
+                        <!-- Force arrows overlay -->
+                        <div class="absolute inset-y-0 left-6 flex items-center pointer-events-none z-10">
+                            <div id="arrow-left" class="text-red-400 text-3xl font-bold opacity-0 transition-opacity drop-shadow-md">← F</div>
+                        </div>
+                        <div class="absolute inset-y-0 right-6 flex items-center pointer-events-none z-10">
+                            <div id="arrow-right" class="text-red-400 text-3xl font-bold opacity-0 transition-opacity drop-shadow-md">F →</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col xl:flex-row gap-6">
+                    <!-- Graph Plot Area -->
+                    <div class="w-full xl:w-1/2 flex flex-col">
+                        <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">Grafik Tegasan-Keterikan</h3>
+                        
+                        <!-- D3 Chart Container -->
+                        <div class="bg-white border-2 border-slate-300 shadow-md rounded-xl p-2 relative transition-all hover:border-blue-400">
+                            <div id="chart-container"></div>
+                            
+                            <!-- Legend -->
+                            <div class="absolute top-4 left-16 bg-white/90 p-3 text-xs border border-slate-200 rounded-md shadow-md backdrop-blur-sm pointer-events-none">
+                                <div class="font-bold mb-2 text-slate-600 border-b pb-1">Petunjuk</div>
+                                <div class="flex items-center gap-2"><div class="w-4 h-0 border-t-2 border-slate-400 border-dashed"></div> Unjuran Teori</div>
+                                <div class="flex items-center gap-2 mt-2"><div class="w-3 h-3 rounded-full bg-blue-500 border border-white"></div> Keadaan Selamat</div>
+                                <div class="flex items-center gap-2 mt-2"><div class="w-3 h-3 rounded-full bg-red-500 border border-white"></div> Gagal (Luluh / Yield)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Calculations Panel -->
+                    <div class="w-full xl:w-1/2 bg-slate-50 border border-slate-200 shadow-md rounded-xl p-5">
+                        <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 border-b border-slate-300 pb-2">
+                            Analisis Matematik Masa Nyata
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <!-- Area -->
+                            <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                                <div class="flex justify-between items-end mb-1">
+                                    <span class="text-sm font-semibold text-slate-600">1. Luas (A)</span>
+                                    <span id="res-area" class="text-md font-mono font-bold text-slate-800">0.00 mm²</span>
+                                </div>
+                                <div class="text-xs text-slate-500 font-mono" id="calc-area">A = πr²</div>
+                            </div>
+
+                            <!-- Stress -->
+                            <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                                <div class="flex justify-between items-end mb-1">
+                                    <span class="text-sm font-semibold text-slate-600">2. Tegasan (σ)</span>
+                                    <span id="res-stress" class="text-lg font-mono font-bold text-slate-800">0.00 MPa</span>
+                                </div>
+                                <div class="text-xs text-slate-500 font-mono" id="calc-stress">σ = F / A</div>
+                            </div>
+
+                            <!-- Strain -->
+                            <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                                <div class="flex justify-between items-end mb-1">
+                                    <span class="text-sm font-semibold text-slate-600">3. Keterikan (ε)</span>
+                                    <span id="res-strain" class="text-lg font-mono font-bold text-blue-700">0.000000</span>
+                                </div>
+                                <div class="text-xs text-slate-500 font-mono" id="calc-strain">ε = σ / E</div>
+                            </div>
+
+                            <!-- Deformation -->
+                            <div class="bg-white p-3 rounded-lg border border-red-100 bg-red-50 shadow-sm">
+                                <div class="flex justify-between items-end mb-1">
+                                    <span class="text-sm font-semibold text-red-800">4. Pemanjangan (ΔL)</span>
+                                    <span id="res-deltaL" class="text-xl font-mono font-bold text-red-600">0.00 mm</span>
+                                </div>
+                                <div class="text-xs text-red-500 font-mono" id="calc-deltaL">ΔL = ε × L₀</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Bahan (Modulus Keanjalan E dalam Pascal, Yield Stress dalam Pascal)
+        const materials = {
+            steel: { name: 'Keluli', E: 200 * 1e9, color: 0xa0aec0, yieldStress: 250 * 1e6 },
+            aluminum: { name: 'Aluminium', E: 70 * 1e9, color: 0xe2e8f0, yieldStress: 100 * 1e6 },
+            copper: { name: 'Kuprum', E: 110 * 1e9, color: 0xd97706, yieldStress: 70 * 1e6 }
+        };
+
+        // Pembolehubah State
+        let state = {
+            material: 'steel',
+            customE: 100 * 1e9,
+            diameter_mm: 10,
+            length_m: 2,
+            force_kN: 0,
+            
+            // Nilai dikira
+            area_m2: 0,
+            stress_pa: 0,
+            deltaL_m: 0,
+            strain: 0,
+            isYielding: false
+        };
+
+        // Rujukan Elemen DOM
+        const materialSelect = document.getElementById('material-select');
+        const customModulusContainer = document.getElementById('custom-modulus-container');
+        const inputModulus = document.getElementById('input-modulus');
+        const sliderDiameter = document.getElementById('slider-diameter');
+        const sliderLength = document.getElementById('slider-length');
+        const sliderForce = document.getElementById('slider-force');
+        const btnReset = document.getElementById('btn-reset');
+
+        const valDiameter = document.getElementById('val-diameter');
+        const valLength = document.getElementById('val-length');
+        const valForce = document.getElementById('val-force');
+
+        const resArea = document.getElementById('res-area');
+        const resStress = document.getElementById('res-stress');
+        const resDeltaL = document.getElementById('res-deltaL');
+        const resStrain = document.getElementById('res-strain');
+
+        const calcArea = document.getElementById('calc-area');
+        const calcStress = document.getElementById('calc-stress');
+        const calcDeltaL = document.getElementById('calc-deltaL');
+        const calcStrain = document.getElementById('calc-strain');
+
+        const arrowLeft = document.getElementById('arrow-left');
+        const arrowRight = document.getElementById('arrow-right');
+
+        function calculatePhysics() {
+            let E, yieldLimit = Infinity;
+            if (state.material === 'custom') {
+                E = state.customE;
+            } else {
+                E = materials[state.material].E;
+                yieldLimit = materials[state.material].yieldStress;
+            }
+
+            // Tukar ke unit asas SI (Meter, Newton, Pascal)
+            const d_m = state.diameter_mm / 1000;
+            const r_m = d_m / 2;
+            const F_N = state.force_kN * 1000;
+            const L0 = state.length_m;
+
+            // 1. Luas Keratan Rentas (m²)
+            state.area_m2 = Math.PI * Math.pow(r_m, 2);
+
+            // 2. Tegasan (Pa)
+            state.stress_pa = F_N / state.area_m2;
+
+            // Semak status gagal (Yielding)
+            state.isYielding = state.stress_pa > yieldLimit;
+
+            // 3. Keterikan
+            if(state.isYielding && state.material !== 'custom') {
+                // Simulasi plastik: memanjang dengan sangat cepat lepas tahap yield
+                const elasticStrainLimit = yieldLimit / E;
+                const excessStress = state.stress_pa - yieldLimit;
+                const plasticStrain = excessStress / (E * 0.05); // Modulus pengerasan rekaan
+                state.strain = elasticStrainLimit + plasticStrain;
+            } else {
+                // Hukum Hooke biasa (Linear)
+                state.strain = state.stress_pa / E;
+            }
+
+            // 4. Perubahan panjang (m)
+            state.deltaL_m = state.strain * L0;
+
+            updateUI();
+            update3D();
+            updateChart();
+        }
+
+        function updateUI() {
+            const area_mm2 = state.area_m2 * 1e6;
+            const stress_MPa = state.stress_pa / 1e6;
+            const deltaL_mm = state.deltaL_m * 1000;
+
+            valDiameter.innerText = `${state.diameter_mm} mm`;
+            valLength.innerText = `${state.length_m.toFixed(1)} m`;
+            valForce.innerText = `${state.force_kN.toFixed(1)} kN`;
+
+            resArea.innerText = `${area_mm2.toFixed(2)} mm²`;
+            
+            if (state.isYielding) {
+                resStress.innerText = `${stress_MPa.toFixed(1)} MPa (LULUH!)`;
+                resStress.className = "text-lg font-mono font-bold text-red-600 animate-pulse";
+            } else {
+                resStress.innerText = `${stress_MPa.toFixed(1)} MPa`;
+                resStress.className = "text-lg font-mono font-bold text-slate-800";
+            }
+            
+            resDeltaL.innerText = `${deltaL_mm.toFixed(3)} mm`;
+            resStrain.innerText = state.strain.toExponential(4);
+
+            calcArea.innerText = `A = π(${state.diameter_mm/2}mm)² = ${area_mm2.toFixed(2)} × 10⁻⁶ m²`;
+            calcStress.innerText = `σ = ${(state.force_kN * 1000).toLocaleString()} N / ${state.area_m2.toExponential(2)} m²`;
+            
+            let eStr = state.material === 'custom' ? (state.customE/1e9).toFixed(0) : (materials[state.material].E/1e9).toFixed(0);
+            calcStrain.innerText = `ε = ${stress_MPa.toFixed(1)}x10⁶ Pa / ${eStr}x10⁹ Pa`;
+            calcDeltaL.innerText = `ΔL = ${state.strain.toExponential(2)} × ${state.length_m} m`;
+
+            // Kesan khas anak panah
+            if (state.force_kN > 0) {
+                arrowLeft.style.opacity = '1';
+                arrowRight.style.opacity = '1';
+                arrowLeft.style.transform = `translateX(-${state.force_kN/5}px)`;
+                arrowRight.style.transform = `translateX(${state.force_kN/5}px)`;
+            } else {
+                arrowLeft.style.opacity = '0';
+                arrowRight.style.opacity = '0';
+            }
+        }
+
+        let scene, camera, renderer, rodMesh;
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 3, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Kertas Grid 3D sebagai latar belakang (Grafit feel)
+            const gridHelper = new THREE.GridHelper(20, 40, 0x334155, 0x1e293b);
+            gridHelper.position.y = -1;
+            scene.add(gridHelper);
+            
+            const gridHelperVertical = new THREE.GridHelper(20, 40, 0x334155, 0x1e293b);
+            gridHelperVertical.rotation.x = Math.PI / 2;
+            gridHelperVertical.position.z = -3;
+            scene.add(gridHelperVertical);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Pencahayaan
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+
+            // Geometri Rod Silinder
+            const geometry = new THREE.CylinderGeometry(0.5, 0.5, 5, 32);
+            geometry.rotateZ(Math.PI / 2); // Baringkan melintang
+            
+            const material = new THREE.MeshPhongMaterial({ 
+                color: materials.steel.color,
+                shininess: 90
+            });
+            rodMesh = new THREE.Mesh(geometry, material);
+            scene.add(rodMesh);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            animate3D();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            renderer.render(scene, camera);
+        }
+
+        function update3D() {
+            if(!rodMesh) return;
+
+            // Skala fizikal ke skala visual 3D
+            const scaleY = state.diameter_mm / 10; 
+            const scaleZ = scaleY;
+            const scaleX = state.length_m / 2;
+
+            // Pembesaran visual keterikan supaya nampak mata kasar
+            const visualStrainMultiplier = 15000; 
+            const strainScale = 1 + (state.strain * visualStrainMultiplier);
+
+            // Kesan Nisbah Poisson (Mengecut di tengah bila ditarik)
+            const nu = 0.3; 
+            const lateralStrainScale = 1 - (state.strain * nu * visualStrainMultiplier);
+
+            rodMesh.scale.set(
+                scaleX * strainScale, 
+                Math.max(0.1, scaleY * lateralStrainScale),
+                Math.max(0.1, scaleZ * lateralStrainScale)
+            );
+
+            // Tukar warna rod (Merah jika gagal/yield)
+            let targetColor = materials[state.material] ? materials[state.material].color : 0xa0aec0;
+            if (state.isYielding) {
+                targetColor = 0xef4444; 
+            }
+            rodMesh.material.color.setHex(targetColor);
+        }
+
+        let svg, x, y, line, path, dot;
+
+        function initChart() {
+            const container = document.getElementById('chart-container');
+            container.innerHTML = ''; // Kosongkan
+            
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            const margin = {top: 20, right: 30, bottom: 50, left: 60};
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            svg = d3.select("#chart-container")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            // Paksi X (Keterikan) - Domain statik
+            x = d3.scaleLinear().domain([0, 0.005]).range([0, innerWidth]);
+            // Paksi Y (Tegasan MPa)
+            y = d3.scaleLinear().domain([0, 500]).range([innerHeight, 0]);
+
+            // Grid Lines (Untuk paparan grafit)
+            svg.append("g")
+                .attr("class", "grid")
+                .attr("transform", `translate(0,${innerHeight})`)
+                .call(d3.axisBottom(x).ticks(10).tickSize(-innerHeight).tickFormat(""))
+                .attr("stroke", "#e2e8f0")
+                .attr("stroke-dasharray", "3,3")
+                .attr("stroke-opacity", 0.7);
+
+            svg.append("g")
+                .attr("class", "grid")
+                .call(d3.axisLeft(y).ticks(10).tickSize(-innerWidth).tickFormat(""))
+                .attr("stroke", "#e2e8f0")
+                .attr("stroke-dasharray", "3,3")
+                .attr("stroke-opacity", 0.7);
+
+            // Paksi X dan Label
+            svg.append("g")
+                .attr("transform", `translate(0,${innerHeight})`)
+                .call(d3.axisBottom(x).ticks(5))
+                .style("font-size", "11px");
+            
+            svg.append("text")
+                .attr("x", innerWidth / 2)
+                .attr("y", innerHeight + 40)
+                .attr("text-anchor", "middle")
+                .text("Keterikan, ε (m/m)")
+                .style("font-weight", "bold")
+                .style("fill", "#475569");
+
+            // Paksi Y dan Label
+            svg.append("g")
+                .call(d3.axisLeft(y).ticks(6))
+                .style("font-size", "11px");
+
+            svg.append("text")
+                .attr("transform", "rotate(-90)")
+                .attr("x", -innerHeight / 2)
+                .attr("y", -45)
+                .attr("text-anchor", "middle")
+                .text("Tegasan, σ (MPa)")
+                .style("font-weight", "bold")
+                .style("fill", "#475569");
+
+            // Garisan Teori
+            line = d3.line()
+                .x(d => x(d.strain))
+                .y(d => y(d.stress));
+
+            path = svg.append("path")
+                .attr("fill", "none")
+                .attr("stroke", "#94a3b8")
+                .attr("stroke-width", 2)
+                .attr("stroke-dasharray", "5,5");
+
+            // Titik Lokasi Semasa
+            dot = svg.append("circle")
+                .attr("r", 7)
+                .attr("fill", "#3b82f6")
+                .attr("stroke", "#ffffff")
+                .attr("stroke-width", 2)
+                .attr("cx", x(0))
+                .attr("cy", y(0))
+                .style("filter", "drop-shadow(0px 2px 3px rgba(0,0,0,0.3))");
+        }
+
+        function updateChart() {
+            if(!svg) return;
+
+            let E = state.material === 'custom' ? state.customE : materials[state.material].E;
+            
+            // Plot Keluk Teori
+            let chartData = [];
+            if(state.material !== 'custom') {
+                const yieldStressMPa = materials[state.material].yieldStress / 1e6;
+                const yieldStrain = materials[state.material].yieldStress / E;
+                chartData = [
+                    {strain: 0, stress: 0},
+                    {strain: yieldStrain, stress: yieldStressMPa}, // Titik elastik maksimum
+                    {strain: 0.005, stress: yieldStressMPa * 1.02} // Fasa plastik (mendatar)
+                ];
+            } else {
+                chartData = [
+                    {strain: 0, stress: 0},
+                    {strain: 0.005, stress: (E * 0.005) / 1e6} 
+                ];
+            }
+
+            path.datum(chartData).transition().duration(200).attr("d", line);
+
+            // Kemaskini posisi titik (dibataskan dalam kotak graf)
+            let currentStressMPa = state.stress_pa / 1e6;
+            let cx = x(Math.min(state.strain, 0.005));
+            let cy = y(Math.min(currentStressMPa, 500));
+
+            dot.transition()
+                .duration(100) // Pantas untuk respons langsung
+                .attr("cx", cx)
+                .attr("cy", cy)
+                .attr("fill", state.isYielding ? "#ef4444" : "#3b82f6");
+        }
+
+        materialSelect.addEventListener('change', (e) => {
+            state.material = e.target.value;
+            if(state.material === 'custom') {
+                customModulusContainer.classList.remove('hidden');
+                state.customE = parseFloat(inputModulus.value) * 1e9;
+            } else {
+                customModulusContainer.classList.add('hidden');
+            }
+            calculatePhysics();
+        });
+
+        inputModulus.addEventListener('input', (e) => {
+            if(e.target.value) {
+                state.customE = parseFloat(e.target.value) * 1e9;
+                calculatePhysics();
+            }
+        });
+
+        sliderDiameter.addEventListener('input', (e) => {
+            state.diameter_mm = parseFloat(e.target.value);
+            calculatePhysics();
+        });
+
+        sliderLength.addEventListener('input', (e) => {
+            state.length_m = parseFloat(e.target.value);
+            calculatePhysics();
+        });
+
+        sliderForce.addEventListener('input', (e) => {
+            state.force_kN = parseFloat(e.target.value);
+            calculatePhysics();
+        });
+
+        btnReset.addEventListener('click', () => {
+            sliderDiameter.value = 10;
+            sliderLength.value = 2;
+            sliderForce.value = 0;
+            materialSelect.value = 'steel';
+            
+            state.diameter_mm = 10;
+            state.length_m = 2;
+            state.force_kN = 0;
+            state.material = 'steel';
+            
+            customModulusContainer.classList.add('hidden');
+            calculatePhysics();
+        });
+
+        // Pastikan graf sentiasa bersaiz betul jika tingkap diubah
+        window.addEventListener('resize', () => {
+            if(document.getElementById('chart-container').clientWidth > 0) {
+                initChart();
+                updateChart();
+            }
+        });
+
+        window.onload = function() {
+            init3D();
+            initChart();
+            calculatePhysics();
+        };
+    </script>
+</body>
+</html>
